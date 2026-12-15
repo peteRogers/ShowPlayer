@@ -17,6 +17,14 @@ struct ContentView: View {
                     viewModel.pausePlayer()
                 }
                 .zIndex(0)
+            // Opaque cover driven by state the app controls, not AVFoundation timing.
+            // No transition, so it appears/disappears in the exact same frame as the state change.
+            if !viewModel.showVideo {
+                Color.black
+                    .ignoresSafeArea()
+                    .allowsHitTesting(false)
+                    .zIndex(0.5)
+            }
             if viewModel.showList {
                 Rectangle().fill(.black).edgesIgnoringSafeArea(.all)
                 ListView(model: viewModel)
@@ -143,7 +151,15 @@ struct ListView: View {
             List {
                 ForEach(Array(model.vids.enumerated()), id: \.1.id) { (index, item) in
                     HStack {
-                       
+                        if(index == model.videoCount){
+                            Image(systemName: "arrow.trianglehead.clockwise")
+                                .font(Font.system(.largeTitle))
+                                .foregroundStyle(index == model.videoCount ? .black : .white)
+                        }else{
+                            Image(systemName: "play.circle.fill")
+                                .font(Font.system(.largeTitle))
+                                .foregroundStyle(index == model.videoCount ? .black : .white)
+                        }
                             (
                                 Text(item.name)
                                     .fontWeight(.semibold)
@@ -158,16 +174,8 @@ struct ListView: View {
                             .foregroundColor(index == model.videoCount ? .black : .white)
                             .lineLimit(1)
                        
-                        Spacer()
-                        if(index == model.videoCount){
-                            Image(systemName: "arrow.trianglehead.clockwise")
-                                .font(Font.system(.largeTitle))
-                                .foregroundStyle(index == model.videoCount ? .black : .white)
-                        }else{
-                            Image(systemName: "play.circle.fill")
-                                .font(Font.system(.largeTitle))
-                                .foregroundStyle(index == model.videoCount ? .black : .white)
-                        }
+                       // Spacer()
+
                     }
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .padding()
@@ -181,7 +189,6 @@ struct ListView: View {
                     .padding(.vertical, 5)
                     .contentShape(Rectangle())
                     .onTapGesture {
-                        print("foofoofoof")
                         model.showList = false
                         model.videoCount = index
                         model.loadNext()
@@ -220,17 +227,12 @@ struct OneCornerBevel: Shape {
     func path(in rect: CGRect) -> Path {
 
         var path = Path()
-
         path.move(to: CGPoint(x: rect.minX, y: rect.minY))                 // top-left
-
         path.addLine(to: CGPoint(x: rect.maxX - bevel, y: rect.minY))       // before top-right
-
         path.addLine(to: CGPoint(x: rect.maxX, y: rect.minY + bevel))       // bevel cut
-
         path.addLine(to: CGPoint(x: rect.maxX, y: rect.maxY))               // right side
-
-        path.addLine(to: CGPoint(x: rect.minX, y: rect.maxY))               // bottom
-
+        path.addLine(to: CGPoint(x: rect.minX+bevel, y: rect.maxY))               // bottom
+        path.addLine(to: CGPoint(x: rect.minX+bevel, y: rect.minY + bevel))
         path.closeSubpath()
 
         return path

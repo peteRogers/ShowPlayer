@@ -20,7 +20,14 @@ class ViewModel {
     var currentStatus = PlayerStatus.notLoaded
     var showList = false
     var showCaption = true
+    // When false, ContentView covers the player with black. Set false synchronously
+    // whenever the item is swapped, and only set true once the new item is actually
+    // playing - so a stale frame from the previous video can never be visible.
+    var showVideo = false
     @ObservationIgnored private var itemObservation: NSKeyValueObservation?
+    // Holds the caption for a fixed time, then starts playback. Cancelled whenever
+    // a new video is loaded or the list is opened, so a stale one can never fire.
+    @ObservationIgnored private var captionTask: Task<Void, Never>?
     @ObservationIgnored let player = AVPlayer()
     // Where the video list comes from. Injected so it can be swapped in tests/previews.
     @ObservationIgnored private let loader: VideoLoading
@@ -74,6 +81,9 @@ class ViewModel {
     func pausePlayer(){
         
         player.pause()
+        captionTask?.cancel()
+        captionTask = nil
+        showCaption = false
         showList = true
         itemObservation?.invalidate()
     }
@@ -99,6 +109,13 @@ class ViewModel {
             }
             if(newStatus == .playing){
                 self.currentStatus = .playing
+                // The new item is now rendering, so it's safe to uncover the player.
+                // Hop to main because KVO may call back on another thread.
+                // Re-check on arrival in case a new item was loaded in between.
+                DispatchQueue.main.async {
+                    guard self.player.timeControlStatus == .playing else { return }
+                    self.showVideo = true
+                }
             }
         }
     }
@@ -106,9 +123,19 @@ class ViewModel {
     func loadNext(){
         do{
             let av = try deliverAsset()
+            // Cancel any caption hold from a previous load before starting a new one.
+            captionTask?.cancel()
+            // Cover the player before swapping, in the same update as any list dismissal.
+            showVideo = false
             player.replaceCurrentItem(with: AVPlayerItem(asset:av))
             showCaption = true
-            let _ = Timer.scheduledTimer(withTimeInterval: 2, repeats:false) { timer in
+            captionTask = Task { @MainActor [weak self] in
+                do {
+                    try await Task.sleep(for: .seconds(2))
+                } catch {
+                    return // Cancelled: a newer load or the list took over.
+                }
+                guard let self else { return }
                 self.showCaption = false
                 self.playItem()
             }
