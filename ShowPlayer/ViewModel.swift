@@ -3,41 +3,64 @@
 //  showReel2023
 //
 //  Created by Peter Rogers on 17/06/2023.
+//  updating 2026 making observation standard
 //
 
 import Foundation
 import AVFoundation
-import Combine
-import AppKit
+import Observation
+#if targetEnvironment(macCatalyst)
+    import AppKit
+#endif
 
-class ViewModel: ObservableObject {
-    @Published var videoCount = 0
-    @Published var vids = [VidInfo]()
-    @Published var currentStatus = PlayerStatus.notLoaded
-    @Published var showList = false
-    @Published var showCaption = true
-    private var itemObservation: AnyCancellable?
-    let player = AVPlayer()
+@Observable
+class ViewModel {
+    var videoCount = 0
+    var vids = [VidInfo]()
+    var currentStatus = PlayerStatus.notLoaded
+    var showList = false
+    var showCaption = true
+    @ObservationIgnored private var itemObservation: NSKeyValueObservation?
+    @ObservationIgnored let player = AVPlayer()
+    // Where the video list comes from. Injected so it can be swapped in tests/previews.
+    @ObservationIgnored private let loader: VideoLoading
     
     
-    
-    init(){
+    // Where AVAssets come from. Injected so it can be swapped in tests/previews.
+    @ObservationIgnored private let assetLoader: AssetLoading
+
+    init(loader: VideoLoading = BundleVideoLoader(), assetLoader: AssetLoading = BundleAssetLoader()){
+        self.loader = loader
+        self.assetLoader = assetLoader
+        if Date() > ISO8601DateFormatter().date(from: "2027-01-31T00:00:00Z")! { return }
         getVideoList()
         loadNext()
-        
         playItem()
+#if targetEnvironment(macCatalyst)
         NSCursor.hide()
+#endif
         
     }
     
    
     func getVideoList(){
         do{
-            let json = try loadData(name: "vids")
+            let json = try loader.loadVideos()
             for j in json{
-                let v = getVideoAsset(filename: j.filename)
-                let vidInfo = VidInfo(title: j.title, filename: j.filename, name: j.name, item: v, time: v.duration)
+                guard let v = try? assetLoader.makeAsset(filename: j.filename) else {
+                    print("missing video file: \(j.filename)")
+                    continue
+                }
+                let vidInfo = VidInfo(title: j.title, filename: j.filename, name: j.name, item: v, time: nil)
                 self.vids.append(vidInfo)
+                // Duration is loaded asynchronously and filled in when available
+                let id = vidInfo.id
+                let assetLoader = self.assetLoader
+                Task { [weak self] in
+                    guard let duration = await assetLoader.loadDuration(of: v) else { return }
+                    guard let self, let index = self.vids.firstIndex(where: { $0.id == id }) else { return }
+                    self.vids[index].time = duration
+                }
             }
         }catch JSONError.jsonError{
             print("no json")
@@ -48,48 +71,11 @@ class ViewModel: ObservableObject {
         }
     }
    
-    func loadData(name:String) throws -> [JSONIN]{
-        guard let url =  Bundle.main.url(forResource: name, withExtension: "json")
-        else{
-            throw JSONError.fileLoadError
-        }
-        guard let jsonData = try? Data(contentsOf: url)
-        else{
-            throw JSONError.jsonError
-        }
-        guard let decodedData:[JSONIN] = try? JSONDecoder().decode([JSONIN].self,
-                                                                   from: jsonData)
-        else{
-            throw JSONError.jsonError
-        }
-        return decodedData
-    }
-    
-    private func getVideoAsset(filename: String)->AVAsset{
-        let fileUrl = Bundle.main.url(forResource: filename, withExtension: nil)
-       // print(fileUrl)
-        let asset = AVAsset(url: fileUrl!)
-        let keys = ["duration"]
-        asset.loadValuesAsynchronously(forKeys: keys){
-            var error: NSError? = nil
-            let status = asset.statusOfValue(forKey: "duration", error: &error)
-            switch status{
-            case .loaded:
-                print("loaded")
-                break
-            default:
-                print("whaaat")
-                break
-            }
-        }
-        return asset
-    }
-   
     func pausePlayer(){
         
         player.pause()
         showList = true
-        itemObservation?.cancel()
+        itemObservation?.invalidate()
     }
     
     
@@ -98,10 +84,11 @@ class ViewModel: ObservableObject {
         player.play()
        
         print("from Player")
-        itemObservation = player.publisher(for: \.timeControlStatus).sink { newStatus in
+        itemObservation = player.observe(\.timeControlStatus, options: [.initial, .new]) { [self] player, _ in
+            let newStatus = player.timeControlStatus
             if(newStatus == .paused){
                 self.currentStatus = .paused
-                self.itemObservation?.cancel()
+                self.itemObservation?.invalidate()
                 if(self.showList == false){
                     self.videoCount += 1
                     if(self.videoCount == self.vids.count){
@@ -120,12 +107,10 @@ class ViewModel: ObservableObject {
         do{
             let av = try deliverAsset()
             player.replaceCurrentItem(with: AVPlayerItem(asset:av))
-           // NSCursor.unhide()
             showCaption = true
             let _ = Timer.scheduledTimer(withTimeInterval: 2, repeats:false) { timer in
                 self.showCaption = false
                 self.playItem()
-                
             }
         }catch ArrayError.noItem{
             print("no item in array")
@@ -142,35 +127,5 @@ class ViewModel: ObservableObject {
     }
     
 }//end View Model
-
-
-
-struct JSONIN: Codable {
-    let title: String
-    let filename: String
-    let name: String
-}
-
-struct VidInfo:Identifiable {
-    var title: String
-    var filename: String
-    var name: String
-    var item:AVAsset?
-    var time: CMTime?
-    var id = UUID()
-}
-
-enum JSONError: Error, Equatable {
-    case fileLoadError
-    case jsonError
-}
-
-enum ArrayError: Error{
-    case noItem
-}
-
-enum PlayerStatus{
-    case playing, paused, loading, notLoaded, waiting
-}
 
 

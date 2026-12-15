@@ -7,6 +7,8 @@
 	objects = {
 
 /* Begin PBXBuildFile section */
+		2F363AD830D189170016844C /* Models.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2F363AD730D189170016844C /* Models.swift */; };
+		2F363ADA30D18AD90016844C /* VideoLoading.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2F363AD930D18AD90016844C /* VideoLoading.swift */; };
 		2FD315552A41CDA7000F04D7 /* ShowPlayerApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2FD315542A41CDA7000F04D7 /* ShowPlayerApp.swift */; };
 		2FD315572A41CDA7000F04D7 /* ContentView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2FD315562A41CDA7000F04D7 /* ContentView.swift */; };
 		2FD315592A41CDA7000F04D7 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 2FD315582A41CDA7000F04D7 /* Assets.xcassets */; };
@@ -18,6 +20,8 @@
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
+		2F363AD730D189170016844C /* Models.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Models.swift; sourceTree = "<group>"; };
+		2F363AD930D18AD90016844C /* VideoLoading.swift */ = {isa = PBXFileReference; path = VideoLoading.swift; sourceTree = "<group>"; };
 		2FD315512A41CDA7000F04D7 /* ShowPlayer.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = ShowPlayer.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		2FD315542A41CDA7000F04D7 /* ShowPlayerApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ShowPlayerApp.swift; sourceTree = "<group>"; };
 		2FD315562A41CDA7000F04D7 /* ContentView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ContentView.swift; sourceTree = "<group>"; };
@@ -70,6 +74,8 @@
 				2FD315582A41CDA7000F04D7 /* Assets.xcassets */,
 				2FD315622A41CDD9000F04D7 /* movies */,
 				2FD3155A2A41CDA7000F04D7 /* Preview Content */,
+				2F363AD730D189170016844C /* Models.swift */,
+				2F363AD930D18AD90016844C /* VideoLoading.swift */,
 			);
 			path = ShowPlayer;
 			sourceTree = "<group>";
@@ -165,8 +171,10 @@
 			files = (
 				2FD315662A41CDF4000F04D7 /* PlayerView.swift in Sources */,
 				2FD315572A41CDA7000F04D7 /* ContentView.swift in Sources */,
+				2F363ADA30D18AD90016844C /* VideoLoading.swift in Sources */,
 				2FD315682A41CDFB000F04D7 /* ViewModel.swift in Sources */,
 				2FD315552A41CDA7000F04D7 /* ShowPlayerApp.swift in Sources */,
+				2F363AD830D189170016844C /* Models.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -304,6 +312,7 @@
 				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
 				INFOPLIST_KEY_UISupportedInterfaceOrientations_iPad = "UIInterfaceOrientationPortrait UIInterfaceOrientationPortraitUpsideDown UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight";
 				INFOPLIST_KEY_UISupportedInterfaceOrientations_iPhone = "UIInterfaceOrientationPortrait UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight";
+				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",
 					"@executable_path/Frameworks",
@@ -337,6 +346,7 @@
 				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
 				INFOPLIST_KEY_UISupportedInterfaceOrientations_iPad = "UIInterfaceOrientationPortrait UIInterfaceOrientationPortraitUpsideDown UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight";
 				INFOPLIST_KEY_UISupportedInterfaceOrientations_iPhone = "UIInterfaceOrientationPortrait UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight";
+				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",
 					"@executable_path/Frameworks",

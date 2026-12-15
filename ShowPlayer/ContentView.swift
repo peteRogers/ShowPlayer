@@ -8,7 +8,7 @@
 import SwiftUI
 
 struct ContentView: View {
-    @ObservedObject var viewModel = ViewModel()
+    @State private var viewModel = ViewModel()
     var body: some View {
         ZStack {
             PlayerView(player: viewModel.player)
@@ -26,7 +26,7 @@ struct ContentView: View {
             }
             if viewModel.showCaption {
                 CaptionView()
-                    .environmentObject(viewModel)
+                    .environment(viewModel)
                     .zIndex(2)
             }
         }
@@ -34,7 +34,7 @@ struct ContentView: View {
 }
 
 struct CaptionView: View {
-    @EnvironmentObject var viewModel: ViewModel
+    @Environment(ViewModel.self) private var viewModel
     var body: some View {
         ZStack{
             Rectangle().fill(.black)
@@ -122,7 +122,7 @@ struct VideoView: View {
 //    }
 
 struct ListView: View {
-    @ObservedObject var model: ViewModel
+    var model: ViewModel
 
     var body: some View {
         VStack {
@@ -199,11 +199,16 @@ struct ListView: View {
             Spacer()
         }
         .onAppear {
+#if targetEnvironment(macCatalyst)
             NSCursor.unhide()
+            #endif
         }
         .onDisappear {
+#if targetEnvironment(macCatalyst)
             NSCursor.hide()
+            #endif
         }
+        
     }
 }
 
