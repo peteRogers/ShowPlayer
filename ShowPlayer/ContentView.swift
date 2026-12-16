@@ -6,9 +6,11 @@
 //
 
 import SwiftUI
+import SwiftData
 
 struct ContentView: View {
-    @State private var viewModel = ViewModel()
+    // Owned by ShowPlayerApp so it can be built with the library-backed loaders.
+    let viewModel: ViewModel
     var body: some View {
         ZStack {
             PlayerView(player: viewModel.player)
@@ -46,19 +48,22 @@ struct CaptionView: View {
     var body: some View {
         ZStack{
             Rectangle().fill(.black)
-            VStack{
-                Text("\(viewModel.vids[viewModel.videoCount].title)" as String)
-                    .font(.largeTitle)
-                    .fontWeight(.heavy)
-                    .foregroundColor(.white)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .padding(.leading, 100)
-                    .padding(.bottom, 20)
-                Text("\(viewModel.vids[viewModel.videoCount].name)" as String)
-                    .font(.title)
-                    .foregroundColor(.white)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .padding(.leading, 100)
+            // Guard: the list can be empty (or shorter) after a library reload.
+            if viewModel.vids.indices.contains(viewModel.videoCount) {
+                VStack{
+                    Text("\(viewModel.vids[viewModel.videoCount].title)" as String)
+                        .font(.largeTitle)
+                        .fontWeight(.heavy)
+                        .foregroundColor(.white)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .padding(.leading, 100)
+                        .padding(.bottom, 20)
+                    Text("\(viewModel.vids[viewModel.videoCount].name)" as String)
+                        .font(.title)
+                        .foregroundColor(.white)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .padding(.leading, 100)
+                }
             }
         }.transition(.asymmetric(insertion: .opacity.animation(.easeInOut(duration: 0.1)),
                                  removal: .opacity.animation(.easeInOut(duration: 1))))
@@ -131,9 +136,23 @@ struct VideoView: View {
 
 struct ListView: View {
     var model: ViewModel
+    @Environment(\.modelContext) private var modelContext
+    @State private var isLibraryPresented = false
 
     var body: some View {
         VStack {
+            // Entry point to the library editor. Only reachable once the show is paused.
+            HStack {
+                Spacer()
+                Button("Edit Library", systemImage: "square.and.pencil") {
+                    isLibraryPresented = true
+                }
+                .labelStyle(.iconOnly)
+                .font(.title)
+                .foregroundStyle(.white)
+                .buttonStyle(.plain)
+                .keyboardShortcut("l", modifiers: .command)
+            }
 //            HStack{
 //                Spacer()
 //                Button(action: {
@@ -204,6 +223,18 @@ struct ListView: View {
 
 
             Spacer()
+        }
+        .sheet(isPresented: $isLibraryPresented, onDismiss: {
+            // Save first: the player's loader reads from a separate context,
+            // which only sees saved changes.
+            do {
+                try modelContext.save()
+            } catch {
+                print("library save failed: \(error)")
+            }
+            model.reloadVideoList()
+        }) {
+            LibraryView()
         }
         .onAppear {
 #if targetEnvironment(macCatalyst)

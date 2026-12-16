@@ -78,6 +78,16 @@ class ViewModel {
         }
     }
    
+    /// Re-reads the video list, e.g. after the library was edited.
+    /// Intended to be called while the list is showing (playback paused).
+    func reloadVideoList() {
+        // Keep pointing at the same video if it's still there after reordering/deleting.
+        let currentFilename = vids.indices.contains(videoCount) ? vids[videoCount].filename : nil
+        vids.removeAll()
+        getVideoList()
+        videoCount = vids.firstIndex(where: { $0.filename == currentFilename }) ?? 0
+    }
+
     func pausePlayer(){
         
         player.pause()
@@ -147,7 +157,7 @@ class ViewModel {
     }
     
     func deliverAsset() throws -> AVAsset{
-        guard let v = vids[videoCount].item else{
+        guard vids.indices.contains(videoCount), let v = vids[videoCount].item else{
             throw ArrayError.noItem
         }
         return v

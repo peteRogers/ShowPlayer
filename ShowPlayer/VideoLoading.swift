@@ -7,6 +7,7 @@
 
 import Foundation
 import AVFoundation
+import SwiftData
 
 /*
  protocol loads
@@ -57,5 +58,51 @@ struct BundleVideoLoader: VideoLoading {
             throw JSONError.jsonError
         }
         return decodedData
+    }
+}
+
+/// Loads the user's library (in playback order). Falls back to `fallback`
+/// (the bundled vids.json by default) when the library has no playable videos,
+/// so a fresh install still has something to show.
+struct LibraryVideoLoader: VideoLoading {
+    let modelContainer: ModelContainer
+    var fallback: VideoLoading = BundleVideoLoader()
+
+    func loadVideos() throws -> [JSONIN] {
+        // A fresh context reads what's been saved, and is safe to use off the main actor.
+        let context = ModelContext(modelContainer)
+        let descriptor = FetchDescriptor<LibraryVideo>(sortBy: [SortDescriptor(\.sortOrder)])
+        let entries: [LibraryVideo]
+        do {
+            entries = try context.fetch(descriptor)
+        } catch {
+            print("library fetch failed: \(error)")
+            entries = []
+        }
+
+        // Skip entries whose file has gone missing rather than failing the whole show.
+        let playable = entries
+            .filter(\.fileExists)
+            .map { JSONIN(title: $0.title, filename: $0.storedFilename, name: $0.name) }
+
+        return playable.isEmpty ? try fallback.loadVideos() : playable
+    }
+}
+
+/// Resolves filenames against imported videos first, then the app bundle.
+/// Imported files have UUID names, so they can't collide with bundled ones.
+struct LibraryAssetLoader: AssetLoading {
+    var fallback = BundleAssetLoader()
+
+    func makeAsset(filename: String) throws -> AVAsset {
+        if let url = try? VideoStorage.url(forStoredFilename: filename),
+           FileManager.default.fileExists(atPath: url.path) {
+            return AVURLAsset(url: url)
+        }
+        return try fallback.makeAsset(filename: filename)
+    }
+
+    func loadDuration(of asset: AVAsset) async -> CMTime? {
+        await fallback.loadDuration(of: asset)
     }
 }
