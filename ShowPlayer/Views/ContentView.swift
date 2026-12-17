@@ -27,7 +27,7 @@ struct ContentView: View {
                     .allowsHitTesting(false)
                     .zIndex(0.5)
             }
-            if viewModel.showList {
+            if viewModel.showList && !viewModel.vids.isEmpty {
                 Rectangle().fill(.black).edgesIgnoringSafeArea(.all)
                 ListView(model: viewModel)
                     .padding(.horizontal, 100)
@@ -39,7 +39,81 @@ struct ContentView: View {
                     .environment(viewModel)
                     .zIndex(2)
             }
+            // Covers everything when there's nothing to play: a fresh install,
+            // or after every video has been removed from the library.
+            if viewModel.vids.isEmpty {
+                EmptyLibraryView(model: viewModel)
+                    .zIndex(3)
+            }
         }
+    }
+}
+
+/// Shown when no videos
+struct EmptyLibraryView: View {
+    var model: ViewModel
+    @State private var isLibraryPresented = false
+
+    var body: some View {
+        ZStack {
+            Color.black.ignoresSafeArea()
+            ContentUnavailableView {
+                Label("No Videos", systemImage: "film.stack")
+            } description: {
+                Text("Import videos into the library to start the show.")
+            } actions: {
+                Button("Open Library", systemImage: "square.and.pencil") {
+                    isLibraryPresented = true
+                }
+                .buttonStyle(.borderedProminent)
+                .keyboardShortcut("l", modifiers: .command)
+            }
+            .environment(\.colorScheme, .dark)
+        }
+        .libraryEditor(isPresented: $isLibraryPresented, model: model) {
+            model.startShow()
+        }
+        .onAppear {
+#if targetEnvironment(macCatalyst)
+            NSCursor.unhide()
+#endif
+        }
+        .onDisappear {
+#if targetEnvironment(macCatalyst)
+            NSCursor.hide()
+#endif
+        }
+    }
+}
+
+/// Presents `LibraryView` as a sheet. On dismiss it saves the edits and
+/// reloads the player's video list, then calls `onReloaded`.
+private struct LibraryEditorSheet: ViewModifier {
+    @Binding var isPresented: Bool
+    let model: ViewModel
+    let onReloaded: () -> Void
+    @Environment(\.modelContext) private var modelContext
+
+    func body(content: Content) -> some View {
+        content.sheet(isPresented: $isPresented, onDismiss: {
+            // Save first: the player's loader reads from a separate context,
+            // which only sees saved changes.
+            do {
+                try modelContext.save()
+            } catch {
+                print("library save failed: \(error)")
+            }
+            model.reloadVideoList()
+            onReloaded()
+        }) {
+            LibraryView()
+        }
+    }
+}
+
+extension View {
+    func libraryEditor(isPresented: Binding<Bool>, model: ViewModel, onReloaded: @escaping () -> Void = {}) -> some View {
+        modifier(LibraryEditorSheet(isPresented: isPresented, model: model, onReloaded: onReloaded))
     }
 }
 
@@ -136,7 +210,6 @@ struct VideoView: View {
 
 struct ListView: View {
     var model: ViewModel
-    @Environment(\.modelContext) private var modelContext
     @State private var isLibraryPresented = false
 
     var body: some View {
@@ -187,6 +260,7 @@ struct ListView: View {
                                 +
                                 Text(item.title)
                                     .fontWeight(.light)
+                                
                             )
 
                             .font(.largeTitle)
@@ -224,18 +298,7 @@ struct ListView: View {
 
             Spacer()
         }
-        .sheet(isPresented: $isLibraryPresented, onDismiss: {
-            // Save first: the player's loader reads from a separate context,
-            // which only sees saved changes.
-            do {
-                try modelContext.save()
-            } catch {
-                print("library save failed: \(error)")
-            }
-            model.reloadVideoList()
-        }) {
-            LibraryView()
-        }
+        .libraryEditor(isPresented: $isLibraryPresented, model: model)
         .onAppear {
 #if targetEnvironment(macCatalyst)
             NSCursor.unhide()

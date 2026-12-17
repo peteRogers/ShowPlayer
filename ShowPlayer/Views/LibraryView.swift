@@ -8,6 +8,7 @@
 import SwiftUI
 import SwiftData
 import UniformTypeIdentifiers
+import MapKit
 
 struct LibraryView: View {
     @Environment(\.modelContext) private var modelContext
@@ -109,7 +110,9 @@ struct LibraryView: View {
                             storedFilename: imported.storedFilename,
                             originalFilename: imported.originalFilename,
                             sortOrder: nextOrder,
-                            durationSeconds: imported.durationSeconds
+                            durationSeconds: imported.durationSeconds,
+                            creationDate: imported.creationDate,
+                            location: imported.location
                         )
                         modelContext.insert(video)
                         nextOrder += 1
@@ -184,10 +187,36 @@ private struct VideoDetailForm: View {
                 if let seconds = video.durationSeconds {
                     LabeledContent("Duration", value: formattedDuration(seconds))
                 }
+                if let created = video.creationDate {
+                    LabeledContent("Recorded", value: created.formatted(date: .abbreviated, time: .shortened))
+                }
                 LabeledContent("Added", value: video.dateAdded.formatted(date: .abbreviated, time: .shortened))
                 if !video.fileExists {
                     Label("Video file is missing", systemImage: "exclamationmark.triangle.fill")
                         .foregroundStyle(.red)
+                }
+            }
+            if let coordinate = video.coordinate {
+                Section("Location") {
+                    LabeledContent(
+                        "Coordinates",
+                        value: "\(coordinate.latitude.formatted(.number.precision(.fractionLength(5)))), \(coordinate.longitude.formatted(.number.precision(.fractionLength(5))))"
+                    )
+                    if let altitude = video.altitude {
+                        LabeledContent(
+                            "Altitude",
+                            value: Measurement(value: altitude, unit: UnitLength.meters).formatted(.measurement(width: .abbreviated))
+                        )
+                    }
+                    Map(initialPosition: .region(MKCoordinateRegion(
+                        center: coordinate,
+                        latitudinalMeters: 1000,
+                        longitudinalMeters: 1000
+                    ))) {
+                        Marker(video.title.isEmpty ? "Video" : video.title, coordinate: coordinate)
+                    }
+                    .frame(height: 200)
+                    .clipShape(.rect(cornerRadius: 8))
                 }
             }
         }
